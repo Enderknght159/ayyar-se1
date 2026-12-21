@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>معمل النمذجة | هندسة البرمجيات 1 لقمة لقمة</title>
+  <meta name="description" content="شرح تفاعلي كامل لمحاضرات هندسة البرمجيات 1: لقمة قصيرة لكل فكرة، مع مثال محلول، تجربة تفاعلية، سؤال تحقق، مؤشر إنجاز، وملاحظات على المحاضرات.">
+  <meta name="theme-color" content="#1B57D6">
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body data-theme="blue">
+  <a class="skip" href="#main">تجاوز إلى المحتوى</a>
+
+  <header class="appbar">
+    <div class="appbar-in">
+      <button type="button" class="brand" data-action="home" aria-label="معمل النمذجة، الصفحة الرئيسية">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="4" width="8" height="6" rx="1.5"/>
+            <rect x="17" y="4" width="8" height="6" rx="1.5"/>
+            <rect x="10" y="18" width="8" height="6" rx="1.5"/>
+            <path d="M11 7h6M7 10v3.5h14V10M14 13.5V18"/>
+          </svg>
+        </span>
+        <span class="brand-text"><strong>معمل النمذجة</strong><small>هندسة البرمجيات 1</small></span>
+      </button>
+
+      <nav class="top-actions" aria-label="التنقل الرئيسي">
+        <button type="button" class="nav-btn" id="homeBtn" data-action="home" aria-label="الرئيسية">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v9h13v-9"/><path d="M10 19v-5h4v5"/></svg>
+          <span class="nav-label">الرئيسية</span>
+        </button>
+        <button type="button" class="nav-btn" data-action="open-map" aria-label="خريطة المادة">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2Z"/><path d="M9 4v14M15 6v14"/></svg>
+          <span class="nav-label">الخريطة</span>
+        </button>
+        <button type="button" class="nav-btn" data-action="open-notes" aria-label="ملاحظات المختبر">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h14v12l-4 4H5V4Z"/><path d="M15 20v-4h4"/><path d="M8 9h8M8 13h5"/></svg>
+          <span class="nav-label">الملاحظات</span>
+          <span class="count" id="notesCount" hidden>0</span>
+        </button>
+      </nav>
+      <div class="appbar-progress" aria-hidden="true"><span id="topProgress"></span></div>
+    </div>
+  </header>
+
+  <main id="main" tabindex="-1">
+    <section id="viewHome" aria-label="الصفحة الرئيسية"></section>
+    <section id="viewStudy" hidden>
+      <div class="wrap study-grid">
+        <aside class="rail" id="rail" aria-label="خريطة المحاضرة الحالية"></aside>
+        <div class="study-main" id="studyMain"></div>
+      </div>
+    </section>
+  </main>
+
+  <dialog id="mapDialog" class="sheet" aria-labelledby="mapTitle">
+    <div class="sheet-inner">
+      <div class="sheet-head">
+        <div><h2 id="mapTitle">خريطة المادة</h2><p>سبع محاضرات، وكل لقمة تكشف التي بعدها. اضغط أي لقمة مفتوحة لتنتقل إليها مباشرة.</p></div>
+        <button type="button" class="sheet-close" data-action="close-dialog" aria-label="إغلاق الخريطة">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+        </button>
+      </div>
+      <div class="sheet-body">
+        <div class="map-sum" id="mapSummary"></div>
+        <div id="mapBody"></div>
+      </div>
+      <div class="sheet-foot"><span>تقدمك محفوظ تلقائياً في هذا المتصفح.</span><button type="button" class="reset-link" data-action="reset">إعادة ضبط التقدم</button></div>
+    </div>
+  </dialog>
+
+  <dialog id="notesDialog" class="sheet sheet-wide" aria-labelledby="notesTitle">
+    <div class="sheet-inner">
+      <div class="sheet-head">
+        <div><h2 id="notesTitle">ملاحظات المختبر</h2><p id="notesSub"></p></div>
+        <button type="button" class="sheet-close" data-action="close-dialog" aria-label="إغلاق الملاحظات">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+        </button>
+      </div>
+      <div class="sheet-body" id="notesBody"></div>
+      <div class="sheet-foot"><span>الملاحظات ليست بديلاً عن الرجوع إلى المحاضرة الأصلية.</span><button type="button" class="reset-link" data-action="close-dialog">إغلاق</button></div>
+    </div>
+  </dialog>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <div class="sr-only" id="srLive" aria-live="polite"></div>
+
+  <script src="content/lecture-1.js"></script>
+  <script src="content/lecture-2.js"></script>
+  <script src="content/lecture-3.js"></script>
+  <script src="content/lecture-4.js"></script>
+  <script src="content/lecture-5.js"></script>
+  <script src="content/lecture-6.js"></script>
+  <script src="content/lecture-7.js"></script>
+  <script src="assets/app.js"></script>
+</body>
+</html>
