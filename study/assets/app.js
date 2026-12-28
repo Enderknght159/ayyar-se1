@@ -35,6 +35,7 @@
   const KEY = 'study-lab-v1';
   let state = loadState();
   let ui = { view: 'home', lectureId: null, biteId: null };
+  let mapQuery = '';
   let toastTimer = null;
 
   /* ------------------------------------------------------------------ icons */
@@ -117,16 +118,43 @@
   }
   for (const id of Object.keys(state.bites)) { if (!findBite(id)) delete state.bites[id]; }
   function rec(id) { return state.bites[id] || {}; }
-  function isDone(id) { const r = rec(id); return !!(r.interactive && r.check); }
+  function isDone(id) { const r = rec(id); return !!(r.manual || (r.interactive && r.check)); }
   function doneCount() { return ALL_BITES.filter((b) => isDone(b.id)).length; }
   function percentDone() { return TOTAL ? Math.round((doneCount() / TOTAL) * 100) : 0; }
   function firstIncomplete() { return ALL_BITES.find((b) => !isDone(b.id)) || null; }
-  function canOpen(b) { return isDone(b.id) || ALL_BITES.slice(0, b._global).every((x) => isDone(x.id)); }
+  function canOpen() { return true; }
   function lectureDoneCount(L) { return L.bites.filter((b) => isDone(b.id)).length; }
   function lectureDone(L) { return L.bites.every((b) => isDone(b.id)); }
   function lectureUnlocked(L) { return canOpen(L.bites[0]); }
   function firstIncompleteInLecture(L) { return L.bites.find((b) => !isDone(b.id)) || null; }
-  function ensureRec(id) { if (!state.bites[id]) state.bites[id] = { interactive: false, check: false, selected: null }; return state.bites[id]; }
+  function ensureRec(id) { if (!state.bites[id]) state.bites[id] = { interactive: false, check: false, selected: null, manual: false }; return state.bites[id]; }
+
+  function normalizeAr(s) {
+    return String(s == null ? '' : s).toLowerCase()
+      .replace(/[\u064B-\u0652\u0640]/g, '')
+      .replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه')
+      .replace(/\s+/g, ' ').trim();
+  }
+  function collectText(v, out) {
+    if (v == null) return;
+    if (typeof v === 'string' || typeof v === 'number') out.push(String(v));
+    else if (Array.isArray(v)) v.forEach((x) => collectText(x, out));
+    else if (typeof v === 'object') Object.keys(v).forEach((k) => collectText(v[k], out));
+  }
+  const BITE_TEXT = new Map();
+  function biteText(b) {
+    if (!BITE_TEXT.has(b.id)) {
+      const out = [];
+      [b.title, b.idea, b.body, b.example, b.interactive, b.check, b.note].forEach((x) => collectText(x, out));
+      BITE_TEXT.set(b.id, normalizeAr(out.join(' ')));
+    }
+    return BITE_TEXT.get(b.id);
+  }
+  function biteMatches(b, q) {
+    if (!q) return true;
+    const hay = biteText(b);
+    return q.split(' ').every((w) => hay.indexOf(w) !== -1);
+  }
 
   const NOTE_KIND = {
     error: { label: 'تصحيح أو تنبيه', icon: 'warn' },
@@ -494,6 +522,16 @@
     saveState();
     afterProgress(b, was);
   }
+  function toggleManualDone(b) {
+    const was = isDone(b.id);
+    const r = ensureRec(b.id);
+    if (was) { r.manual = false; r.interactive = false; r.check = false; r.selected = null; }
+    else { r.manual = true; }
+    saveState();
+    afterProgress(b, was);
+    if (!was && isDone(b.id)) toast('حُدّدت اللقمة كمكتملة.');
+    else if (was && !isDone(b.id)) toast('أُلغي تحديد اللقمة كمكتملة.');
+  }
   function afterProgress(b, wasDone) {
     renderRail();
     renderTopbar();
@@ -554,7 +592,7 @@
         '<section class="hero">' +
           '<div class="hero-copy">' +
             '<h1 class="enter-up" style="--d:0ms"><span class="hero-line-1">هندسة البرمجيات،</span><span class="hero-line-2">لقمة لقمة.</span></h1>' +
-            '<p class="hero-lead enter-up" style="--d:70ms">شرح كامل لمحاضرات المادة السبع، مكتوب من نصوص المحاضرات نفسها. كل لقمة تشرح فكرة واحدة، بمثال محلول، وتجربة تفعلها بيدك، وسؤال تحقق. لا ننتقل إلى الفكرة التالية قبل أن تطمئن أن الحالية وصلت.</p>' +
+            '<p class="hero-lead enter-up" style="--d:70ms">شرح كامل لمحاضرات المادة السبع، مكتوب من نصوص المحاضرات نفسها. كل لقمة تشرح فكرة واحدة، بمثال محلول، وتجربة تفعلها بيدك، وسؤال تحقق. ولك أن تنتقل بين اللقم من الفهرس، أو تبحث عن أي موضوع، أو تحدّد اللقمة كمكتملة.</p>' +
             '<div class="hero-cta enter-up" style="--d:140ms">' +
               '<button type="button" class="btn btn-primary" data-action="' + (cur ? 'resume' : 'go-complete') + '">' + (cur ? (done ? 'أكمل من حيث توقفت' : 'ابدأ الرحلة') : 'استعرض إنجازك') + ' ' + icon('arrowLeft') + '</button>' +
               '<button type="button" class="btn btn-text" data-scroll="curriculum">تصفّح خريطة المحاضرات</button>' +
@@ -573,17 +611,17 @@
         '</section>' +
 
         '<section class="how" aria-labelledby="howTitle">' +
-          '<div class="how-intro"><h2 id="howTitle">لقمة واحدة تكفي كل مرة</h2><p>لا تفتح اللقمة التالية قبل أن تُنجز التجربة وتجيب عن سؤال التحقق. هكذا تبني الفهم على أساس ثابت، لا على قراءة سريعة.</p></div>' +
+          '<div class="how-intro"><h2 id="howTitle">لقمة واحدة تكفي كل مرة</h2><p>أنجز التجربة وأجب عن سؤال التحقق لتفتح اللقمة التالية، أو تجاوزها من الفهرس وحدّدها كمكتملة إن شئت. هكذا تبني الفهم على أساس ثابت، لا على قراءة سريعة.</p></div>' +
           '<ol class="how-steps">' +
             '<li><strong>افهم الفكرة</strong><span>شرح مركز بلغة واضحة، مع المصطلح الإنجليزي والإشارة إلى صفحة المحاضرة.</span></li>' +
             '<li><strong>تتبّع مثالاً</strong><span>مثال واقعي محلول خطوة خطوة، من أول الشرط إلى النتيجة.</span></li>' +
             '<li><strong>جرّب بيدك</strong><span>صنّف، رتّب، صِل، أو اختر داخل تجربة تفاعلية تصحح لك فوراً.</span></li>' +
-            '<li><strong>أثبت الفهم</strong><span>سؤال تحقق قصير يفتح اللقمة التالية بعد إجابته الصحيحة.</span></li>' +
+            '<li><strong>أثبت الفهم</strong><span>سؤال تحقق قصير يثبّت الفكرة ويفتح اللقمة التالية بعد إجابته الصحيحة.</span></li>' +
           '</ol>' +
         '</section>' +
 
         '<section class="curriculum" id="curriculum" aria-labelledby="currTitle">' +
-          '<div class="section-head"><div><h2 id="currTitle">خريطة المحاضرات السبع</h2><p>المسار مرتب كما في ملفات المحاضرات، والملف السابع يغطي المحاضرتين السابعة والثامنة معاً. كل محاضرة تفتح بعد إكمال التي قبلها، ويمكنك دائماً العودة إلى ما أنجزته.</p></div></div>' +
+          '<div class="section-head"><div><h2 id="currTitle">خريطة المحاضرات السبع</h2><p>المسار مرتب كما في ملفات المحاضرات، والملف السابع يغطي المحاضرتين السابعة والثامنة معاً. يمكنك الانتقال بين المحاضرات واللقم بحرية من الفهرس، والبحث عن أي موضوع، والعودة دائماً إلى ما أنجزته.</p></div></div>' +
           '<div class="lec-list">' + rows + '</div>' +
         '</section>' +
 
@@ -613,11 +651,10 @@
       '<div class="rail-title-row"><span>لقم المحاضرة</span><button type="button" class="icon-btn" data-action="open-map" aria-label="خريطة المادة">' + icon('map') + '</button></div>' +
       '<ol class="rail-list">' + L.bites.map((b, i) => {
         const done = isDone(b.id);
-        const current = b.id === ui.biteId || (!done && canOpen(b));
-        const locked = !done && !current;
-        const cls = done ? 'done' : current ? 'current' : 'locked';
-        const ic = done ? 'check' : locked ? 'lock' : 'arrowLeft';
-        return '<li><button type="button" class="rail-bite ' + cls + '" data-open-bite="' + esc(b.id) + '" ' + (locked ? 'aria-disabled="true"' : '') + ' ' + (b.id === ui.biteId ? 'aria-current="step"' : '') + '><span class="rb-ic">' + icon(ic) + '</span><span class="rb-title">' + esc(b.title) + '</span></button></li>';
+        const current = b.id === ui.biteId;
+        const cls = (done ? 'done ' : '') + (current ? 'current' : '');
+        const ic = done ? 'check' : 'arrowLeft';
+        return '<li><button type="button" class="rail-bite ' + cls + '" data-open-bite="' + esc(b.id) + '" ' + (b.id === ui.biteId ? 'aria-current="step"' : '') + '><span class="rb-ic">' + icon(ic) + '</span><span class="rb-title">' + esc(b.title) + '</span></button></li>';
       }).join('') + '</ol>' +
       '<div class="rail-foot">' +
         '<button type="button" class="btn btn-tonal btn-sm" data-open-lec="' + esc(L.id) + '">' + icon('book') + ' غلاف المحاضرة</button>' +
@@ -716,11 +753,15 @@
   function nextBarHtml(b) {
     const L = b._lecture, idx = b._index, last = idx === L.bites.length - 1;
     const ready = isDone(b.id);
+    const manual = !!rec(b.id).manual;
+    const manualBtn = (!ready || manual)
+      ? '<button type="button" class="btn btn-text btn-sm manual-toggle" data-action="toggle-manual">' + icon(manual ? 'close' : 'check') + (manual ? 'إلغاء الإكمال' : 'تحديد كمكتملة') + '</button>'
+      : '';
     if (!ready) {
-      return '<div class="next-bar" id="nextBar"><div class="next-hint">' + icon('lock') + '<span>أكمل التجربة وسؤال التحقق أولاً، ثم تُفتح اللقمة التالية.</span></div><button type="button" class="btn btn-accent" disabled>' + (last ? 'خاتمة المحاضرة' : 'اللقمة التالية') + ' ' + icon('arrowLeft') + '</button></div>';
+      return '<div class="next-bar" id="nextBar"><div class="next-hint">' + icon('lock') + '<span>أكمل التجربة وسؤال التحقق، أو حدّد اللقمة كمكتملة، ثم تابع إلى التالية.</span></div><div class="next-actions">' + manualBtn + '<button type="button" class="btn btn-accent" disabled>' + (last ? 'خاتمة المحاضرة' : 'اللقمة التالية') + ' ' + icon('arrowLeft') + '</button></div></div>';
     }
     const next = last ? null : L.bites[idx + 1];
-    return '<div class="next-bar is-ready" id="nextBar"><div class="next-copy"><span>' + (last ? 'خطوة أخيرة في المحاضرة' : 'التالي في المحاضرة') + '</span><strong>' + esc(last ? 'خلاصة المحاضرة ومصائد الامتحان' : next.title) + '</strong></div><button type="button" class="btn btn-accent" data-next>' + (last ? 'خاتمة المحاضرة' : 'اللقمة التالية') + ' ' + icon('arrowLeft') + '</button></div>';
+    return '<div class="next-bar is-ready" id="nextBar"><div class="next-copy"><span>' + (last ? 'خطوة أخيرة في المحاضرة' : 'التالي في المحاضرة') + '</span><strong>' + esc(last ? 'خلاصة المحاضرة ومصائد الامتحان' : next.title) + '</strong></div><div class="next-actions">' + manualBtn + '<button type="button" class="btn btn-accent" data-next>' + (last ? 'خاتمة المحاضرة' : 'اللقمة التالية') + ' ' + icon('arrowLeft') + '</button></div></div>';
   }
   function updateNextBar(b) {
     const old = document.getElementById('nextBar');
@@ -784,22 +825,33 @@
     const summary = document.getElementById('mapSummary');
     if (summary) summary.innerHTML = '<strong>' + pct + '%</strong><span>' + done + ' من ' + TOTAL + ' لقمة</span><span class="bar" aria-hidden="true"><i style="width:' + pct + '%"></i></span>';
     const body = document.getElementById('mapBody');
-    body.innerHTML = LECTURES.map((L) => {
+    const q = normalizeAr(mapQuery);
+    let shown = 0;
+    const html = LECTURES.map((L) => {
+      const hits = L.bites.filter((b) => biteMatches(b, q));
+      if (!hits.length) return '';
+      shown += hits.length;
       const ld = lectureDoneCount(L), lp = Math.round((ld / L.bites.length) * 100);
-      const bites = L.bites.map((b, i) => {
+      const bites = hits.map((b) => {
         const ok = isDone(b.id);
-        const open = canOpen(b);
-        const cls = ok ? 'done' : open ? 'current' : 'locked';
-        const num = ok ? icon('check') : open ? (i + 1) : icon('lock');
-        return '<button type="button" class="map-bite ' + cls + '" data-map-bite="' + esc(b.id) + '" ' + (cls === 'locked' ? 'disabled' : '') + '><span class="map-bite-num">' + num + '</span><span>' + esc(b.title) + '</span></button>';
+        const cls = ok ? 'done' : 'open';
+        const num = ok ? icon('check') : (b._index + 1);
+        return '<button type="button" class="map-bite ' + cls + '" data-map-bite="' + esc(b.id) + '"><span class="map-bite-num">' + num + '</span><span>' + esc(b.title) + '</span></button>';
       }).join('');
       return '<section class="map-lec theme-' + esc(L.theme) + '">' +
-        '<div class="map-lec-head"><div><span class="map-kicker">' + esc(L._label) + (lectureDone(L) ? ' · مكتملة' : lectureUnlocked(L) ? '' : ' · مقفلة') + '</span><h3>' + esc(L.shortTitle) + '</h3></div>' +
+        '<div class="map-lec-head"><div><span class="map-kicker">' + esc(L._label) + (lectureDone(L) ? ' · مكتملة' : '') + '</span><h3>' + esc(L.shortTitle) + '</h3></div>' +
         '<div class="map-lec-side"><span class="map-count">' + ld + ' من ' + L.bites.length + '</span><span class="bar" aria-hidden="true"><i style="width:' + lp + '%"></i></span></div></div>' +
         '<div class="map-bites">' + bites + '</div></section>';
     }).join('');
+    body.innerHTML = (q ? '<p class="map-result-count">' + (shown ? 'نتائج البحث: ' + shown + ' من ' + TOTAL + ' لقمة' : 'لا توجد لقمة تطابق بحثك. جرّب كلمة أخرى.') + '</p>' : '') + html;
   }
-  function openMap() { renderMap(); openDialog(mapDialog); }
+  function openMap() {
+    mapQuery = '';
+    const search = document.getElementById('mapSearch');
+    if (search) search.value = '';
+    renderMap();
+    openDialog(mapDialog);
+  }
 
   /* ------------------------------------------------------------------ notes dialog */
   function noteCardHtml(n, showBite) {
@@ -913,6 +965,7 @@
       case 'home': goHome(); break;
       case 'resume': goResume(); break;
       case 'open-map': openMap(); break;
+      case 'toggle-manual': { const b = findBite(ui.biteId); if (b) toggleManualDone(b); break; }
       case 'open-notes': openNotes(t.dataset.lec || null); break;
       case 'close-dialog': { const d = t.closest('dialog'); if (d) d.close(); break; }
       case 'start-lecture': startLecture(t.dataset.lec); break;
@@ -927,6 +980,9 @@
       }
     }
   });
+
+  const mapSearch = document.getElementById('mapSearch');
+  if (mapSearch) mapSearch.addEventListener('input', () => { mapQuery = mapSearch.value; renderMap(); });
 
   document.querySelectorAll('dialog').forEach((d) => {
     d.addEventListener('click', (e) => { if (e.target === d) d.close(); });

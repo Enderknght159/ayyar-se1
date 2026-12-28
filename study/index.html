@@ -57,12 +57,13 @@
   <dialog id="mapDialog" class="sheet" aria-labelledby="mapTitle">
     <div class="sheet-inner">
       <div class="sheet-head">
-        <div><h2 id="mapTitle">خريطة المادة</h2><p>سبع محاضرات، وكل لقمة تكشف التي بعدها. اضغط أي لقمة مفتوحة لتنتقل إليها مباشرة.</p></div>
+        <div><h2 id="mapTitle">خريطة المادة</h2><p>سبع محاضرات. ابحث عن أي موضوع، أو اضغط أي لقمة لتنتقل إليها مباشرة.</p></div>
         <button type="button" class="sheet-close" data-action="close-dialog" aria-label="إغلاق الخريطة">
           <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
         </button>
       </div>
       <div class="sheet-body">
+        <div class="map-search"><input type="search" id="mapSearch" placeholder="ابحث عن موضوع أو كلمة في اللقم..." aria-label="ابحث عن موضوع" autocomplete="off"></div>
         <div class="map-sum" id="mapSummary"></div>
         <div id="mapBody"></div>
       </div>
